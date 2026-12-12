@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-7932 pubkey_to_address: the 63-byte anti-collision shim makes 63- and 64-byte keys collide deterministically",
+  "claim": "Theorem Contribution.result formalizes EIP-7932's pubkey_to_address, secp256k1 validate and sigrecover length check exactly as written in ethereum/EIPs eip-7932.md at 96d53ec and proves: (1) for every hash function H, every nonzero algorithm_id and every 63-byte public key pk, pubkeyToAddress H id pk = pubkeyToAddress H id (0x00 || pk) with pk != 0x00 || pk -- the 0x00 byte inserted under the comment 'Prevent collisions with legacy secp256k1' is exactly the first byte of a distinct 64-byte key hashing the identical preimage, so the shim creates a deterministic address collision between distinct keys with no hash collision needed; preimage injectivity is proved to hold everywhere except across this 63/64 seam, isolating the defect to the shim itself. (2) The legacy algorithm_id = 0 branch ignores the key's first byte entirely, so 0x04 || X || Y (the uncompressed form the EIP's own secp256k1 verify returns) and 0x02 || X || Y derive the same address. (3) secp256k1 validate never enforces the registered SIZE = 66: appending arbitrary trailing bytes to any >= 65-byte signature body preserves validation, so the specified validate/validate_signature contract accepts containers of every length >= 66 (container malleability in the helper the EIP says will always be called before verify; the sigrecover precompile itself slices exactly SIZE bytes). (4) sigrecover's len(input) > size assert rejects empty signing data that the algorithm specification's gas_cost and verify both handle. EIP-7932 is the algorithmic-types framework EIP-8051 (ML-DSA) and EIP-8052 (Falcon) register their post-quantum algorithms under, so its address derivation and validation contract are load-bearing for PQ account migration.",
+  "novelty": "No credited contribution on this track addresses EIP-7932 (searched all 420 credited submission slugs/titles and open PRs for '7932' and 'pubkey_to_address': no matches). The two credited EIP-8052 draft-text results concern the Falcon norm bound and Keccak-PRNG counter; this is a different EIP and a different mechanism (address-derivation preimage collision plus validation-size malleability in the shared framework). The collision is not a restatement of known results: the EIP text asserts the opposite intent ('Prevent collisions'), and the proof shows the construction defeats it at exactly the seam it introduced, with injectivity proved off the seam. Self-contained, no dependencies, axiom-clean (propext, Quot.sound).",
+  "prior_art": [
+    {
+      "reference": "ethereum/EIPs EIPS/eip-7932.md at 96d53ec275b18b23f09eadb4f5c415d1c1e5e5df (pubkey_to_address, validate_signature, secp256k1 validate/unpack, sigrecover_precompile)",
+      "relationship": "The draft specification transcribed exactly; the collision, first-byte, trailing-byte and empty-signing-data theorems are proved here about the text as written. It is a theorem about the draft text, not a checked refinement of client code."
+    },
+    {
+      "reference": "ethereum/EIPs EIPS/eip-8051.md and EIPS/eip-8052.md (ML-DSA / Falcon algorithmic types registering under EIP-7932)",
+      "relationship": "Downstream consumers: both register ALG_TYPE/SIZE/validate/verify under EIP-7932's framework and derive signer addresses via its pubkey_to_address, which is why the framework-level defects matter for post-quantum migration."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum credited eip8052-falcon-bound-eip8051-tr and eip8052-keccak-prng-counter-reset",
+      "relationship": "Same genre (machine-checked draft-EIP defect) but disjoint subject: Falcon norm bound / PRNG counter in EIP-8052 versus address derivation and validation contract in EIP-7932. No overlap in statements or proofs."
+    }
+  ],
+  "research_direction": "Draft-EIP soundness for PQ account migration: exact models of EIP-7932 address derivation and validation, defect theorems with injectivity boundaries.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/96d53ec275b18b23f09eadb4f5c415d1c1e5e5df/EIPS/eip-7932.md",
+        "title": "EIP-7932: Algorithmic Transaction Types (draft)",
+        "relationship": "Normative source transcribed: pubkey_to_address branches, secp256k1_unpack/validate asserts, SIZE = 66 registration, sigrecover length assert.",
+        "priority_evidence": "Fetched from ethereum/EIPs master; last commit touching the file is 96d53ec. Definitions copied verbatim in structure (branch order, 63-byte condition, drop-12 truncation, unpack offsets 0:32/32:64/[64], group order constant).",
+        "authors": [
+          "EIP-7932 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Prior-art search: listed all 420 credited submission slugs on the research branch and searched open PRs for EIP-7932/pubkey_to_address (no matches); read EIP-8051 and EIP-8052 in full and checked their parameters/sizes/gas tables against FIPS 204 and the Falcon specification before settling on the framework EIP both depend on. The defect was found by case analysis on pubkey_to_address's length branches. Limits: search covered this track's credited/open work and the EIP texts, not private discussions or other tracks' ledgers."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7932-address-collision.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip7932-address-collision.json --lean; the source also compiles standalone under Lean 4.36.0 with #print axioms Contribution.result showing only propext and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x30f99c4Bb4469e910B6072C13988baB857738ec2",
+    "contributions": "Transcribed EIP-7932's pubkey_to_address, secp256k1 unpack/validate and sigrecover length condition into Lean 4.36 (core only), found the 63/64-byte preimage collision by branch case analysis, and proved the collision, seam-isolation injectivity, legacy first-byte, trailing-byte validation and empty-signing-data theorems. Prepared with AI assistance (Muse) under the contributor's direction; every proof is kernel-checked.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Theorems are about the EIP-7932 draft text as written at 96d53ec, modeled with bytes as List UInt8 and keccak abstracted as an arbitrary hash function H (the collision holds for every H because the preimages are identical, so abstraction strengthens the result). No currently registered algorithm has 63- or 64-byte public keys (secp256k1 returns 65 bytes; ML-DSA/Falcon keys are far longer), so the collision is a framework defect that bites the first future algorithm registering such key lengths or any registry mixing both lengths under one id, not a live collision between deployed keys. The trailing-byte result concerns the specified validate/validate_signature helper contract; the sigrecover precompile slices exactly SIZE bytes and is not itself malleable that way. No client implementation was checked."
+}
